@@ -1,0 +1,657 @@
+-- Target Kill - Suisei Hub Snipe Method
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local W = game:GetService("Workspace")
+local RS = game:GetService("ReplicatedStorage")
+local LP = Players.LocalPlayer
+
+-- OrionLibをロード
+local OrionLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/jadpy/suki/refs/heads/main/orion"))()
+local Window = OrionLib:MakeWindow({ Name = "Egghub", HidePremium = true, SaveConfig = false })
+local Tab = Window:MakeTab({ Name = "Egghub", Icon = "rbxassetid://4483362458" })
+
+-- ★★★ 制御変数 ★★★
+local Config = {
+    TargetPlayer = nil,
+    LoopKill = false,
+    LoopVoid = false,
+    LoopPoison = false,
+    LoopRagdoll = false,
+    LoopDeath = false,
+    LoopBring = false,
+    LoopPull = false
+}
+
+local LoopTimer = 0
+
+-- ヘルパー関数
+local function HRP()
+    local c = LP.Character or LP.CharacterAdded:Wait()
+    return c:FindFirstChild("HumanoidRootPart")
+end
+
+local function getHum()
+    local c = LP.Character
+    if not c then return nil end
+    return c:FindFirstChildOfClass("Humanoid")
+end
+
+local function SetNetworkOwner(part, cframe)
+    if not part then return end
+    pcall(function()
+        RS.GrabEvents.SetNetworkOwner:FireServer(part, cframe or HRP().CFrame)
+    end)
+end
+
+local function Velocity(part, vel)
+    if not part or not part.Parent then return end
+    local bv = Instance.new("BodyVelocity")
+    bv.MaxForce = Vector3.new(1e8, 1e8, 1e8)
+    bv.Velocity = vel
+    bv.Parent = part
+    task.delay(1, function()
+        pcall(function() bv:Destroy() end)
+    end)
+end
+
+local function MoveTo(part, targetCFrame)
+    if not part or not part.Parent then return end
+    
+    -- CanCollideを無効化
+    for _, v in ipairs(part.Parent:GetDescendants()) do
+        if v:IsA("BasePart") then
+            v.CanCollide = false
+        end
+    end
+    
+    local b = Instance.new("BodyPosition")
+    b.MaxForce = Vector3.new(1e8, 1e8, 1e8)
+    b.Position = targetCFrame.Position
+    b.P = 2e4
+    b.D = 5e3
+    b.Parent = part
+    
+    task.spawn(function()
+        task.wait(1)
+        pcall(function() 
+            b:Destroy()
+            -- CanCollideを再度有効化
+            for _, v in ipairs(part.Parent:GetDescendants()) do
+                if v:IsA("BasePart") then
+                    v.CanCollide = true
+                end
+            end
+        end)
+    end)
+end
+
+local function ungrab(part)
+    pcall(function()
+        RS.GrabEvents.DestroyGrabLine:FireServer(part)
+    end)
+end
+
+-- ★★★ プレイヤー検索（表示名対応） ★★★
+local function getPlayerFromDisplayName(displayName)
+    if not displayName or displayName == "" then return nil end
+    
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player.DisplayName == displayName then
+            return player
+        end
+    end
+    
+    return nil
+end
+
+-- ★★★ Suisei Hub式スナイプ関数 ★★★
+local function Snipefunc(root, func, ...)
+    if not root or not root.Parent then return end
+    
+    local pos = HRP().CFrame
+    local args = {...}
+    
+    task.spawn(function()
+        -- プレイヤーパーツのコリジョンを無効化
+        local parts = {"Head", "Torso", "HumanoidRootPart"}
+        for _, p in pairs(parts) do
+            local part = LP.Character:FindFirstChild(p)
+            if part then
+                part.CanCollide = false
+            end
+        end
+        
+        -- ターゲットの後ろ15スタッド位置にテレポート
+        HRP().CFrame = CFrame.new(root.Position - root.CFrame.LookVector * 6)
+        task.wait(0.1)
+        
+        -- カメラをターゲットに向ける
+        W.CurrentCamera.CFrame = CFrame.lookAt(W.CurrentCamera.CFrame.Position, root.Position)
+        
+        -- NetworkOwnerを複数回取得（重要！）
+        for _ = 1, 4 do
+            SetNetworkOwner(root, HRP().CFrame)
+            task.wait(0.05)
+        end
+        
+        local look = W.CurrentCamera.CFrame
+        task.wait(0.1)
+        
+        -- 実際の攻撃処理
+        func(unpack(args))
+        
+        -- カメラを元に戻す
+        W.CurrentCamera.CFrame = look
+        task.wait(0.1)
+        
+        -- コリジョンを再度有効化
+        for _, p in pairs(parts) do
+            local part = LP.Character:FindFirstChild(p)
+            if part then
+                part.CanCollide = true
+            end
+        end
+        
+        -- 元の位置に戻る
+        HRP().CFrame = pos
+        Velocity(HRP(), Vector3.zero)
+    end)
+end
+
+-- ★★★ 攻撃関数群 ★★★
+local function SnipeKill(target)
+    local character = target.Character
+    if not character then return end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    
+    Snipefunc(root, function()
+        MoveTo(root, CFrame.new(4096, -75, 4096))
+        Velocity(root, Vector3.new(0, -1000, 0))
+    end)
+end
+
+local function SnipeVoid(target)
+    local character = target.Character
+    if not character then return end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    
+    Snipefunc(root, function()
+        Velocity(root, Vector3.new(0, 10000, 0))
+    end)
+end
+
+local function SnipePoison(target)
+    local character = target.Character
+    if not character then return end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    
+    Snipefunc(root, function()
+        MoveTo(root, CFrame.new(58, -70, 271))
+    end)
+end
+
+local function SnipeRagdoll(target)
+    local character = target.Character
+    if not character then return end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    
+    Snipefunc(root, function()
+        local rpos = root.CFrame
+        Velocity(root, Vector3.new(0, -64, 0))
+        task.wait(0.1)
+        HRP().CFrame = rpos
+        Velocity(root, Vector3.zero)
+    end)
+end
+
+local function SnipeDeath(target)
+    local character = target.Character
+    if not character then return end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    
+    Snipefunc(root, function()
+        local hum = character:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum:ChangeState(Enum.HumanoidStateType.Dead)
+        end
+        task.wait(0.5)
+        ungrab(root)
+    end)
+end
+
+local function SnipeBring(target)
+    local character = target.Character
+    if not character then return end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    
+    local pos = HRP().CFrame
+    
+    Snipefunc(root, function()
+        task.wait(0.01)
+        root.CFrame = pos
+        task.wait(0.5)
+        ungrab(root)
+    end)
+end
+
+-- ★★★ 引き寄せ機能 ★★★
+local function SnipePull(target)
+    local character = target.Character
+    if not character then return end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    
+    local myPos = HRP().CFrame
+    
+    Snipefunc(root, function()
+        -- 引き寄せ用BodyPositionを作成
+        local bp = Instance.new("BodyPosition")
+        bp.Name = "PullBodyPosition"
+        bp.MaxForce = Vector3.new(1e8, 1e8, 1e8)
+        bp.P = 1e6  -- 高い値で強力に
+        bp.D = 1e5
+        bp.Parent = root
+        
+        -- ターゲットを自分の位置にテレポートし続けるタスクを開始
+        local pullTask = task.spawn(function()
+            while bp and bp.Parent do
+                if not root or not root.Parent then break end
+                
+                -- 現在のプレイヤー位置を取得
+                local currentMyPos = HRP().Position
+                
+                -- BodyPositionで位置を設定
+                bp.Position = currentMyPos
+                
+                -- さらに確実にするためCFrameでも移動
+                root.CFrame = CFrame.new(currentMyPos)
+                
+                -- NetworkOwnerを維持
+                SetNetworkOwner(root)
+                
+                task.wait(0.05)
+            end
+        end)
+        
+        -- すぐに元の位置に戻る（テレポートは継続）
+        task.wait(0.1)
+    end)
+    
+    -- 元の位置に戻った後、2秒待ってからテレポート終了
+    task.delay(2, function()
+        if root and root.Parent then
+            local bp = root:FindFirstChild("PullBodyPosition")
+            if bp then
+                bp:Destroy()
+            end
+            ungrab(root)
+        end
+    end)
+end
+
+-- ★★★ プレイヤーリスト更新（表示名のみ） ★★★
+local function updatePlayerList()
+    local displayNames = {}
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LP then
+            table.insert(displayNames, player.DisplayName)
+        end
+    end
+    return displayNames
+end
+
+-- UI構築
+Tab:AddSection({ Name = "ターゲット選択" })
+
+Tab:AddParagraph("説明", "表示名でプレイヤーを選択してください")
+
+local PlayerDropdown = Tab:AddDropdown({
+    Name = "ターゲットリスト（表示名）",
+    Default = "",
+    Options = updatePlayerList(),
+    Callback = function(selectedDisplayName)
+        Config.TargetPlayer = getPlayerFromDisplayName(selectedDisplayName)
+        if Config.TargetPlayer then
+            OrionLib:MakeNotification({
+                Name = "Target Set",
+                Content = "ターゲット: " .. Config.TargetPlayer.DisplayName .. " (@" .. Config.TargetPlayer.Name .. ")",
+                Time = 3
+            })
+        end
+    end
+})
+
+Tab:AddButton({
+    Name = "🔄 プレイヤーリスト更新",
+    Callback = function()
+        PlayerDropdown:Refresh(updatePlayerList(), true)
+        OrionLib:MakeNotification({
+            Name = "Updated",
+            Content = "プレイヤーリストを更新しました",
+            Time = 2
+        })
+    end
+})
+
+Tab:AddSection({ Name = "単発攻撃" })
+
+Tab:AddButton({
+    Name = "💀 Kill (殺す)",
+    Callback = function()
+        if Config.TargetPlayer then
+            SnipeKill(Config.TargetPlayer)
+            OrionLib:MakeNotification({
+                Name = "Kill",
+                Content = Config.TargetPlayer.DisplayName .. " をキルしました",
+                Time = 2
+            })
+        else
+            OrionLib:MakeNotification({
+                Name = "Error",
+                Content = "ターゲットを選択してください",
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddButton({
+    Name = "🌌 Void (虚空へ)",
+    Callback = function()
+        if Config.TargetPlayer then
+            SnipeVoid(Config.TargetPlayer)
+            OrionLib:MakeNotification({
+                Name = "Void",
+                Content = Config.TargetPlayer.DisplayName .. " を虚空に送りました",
+                Time = 2
+            })
+        else
+            OrionLib:MakeNotification({
+                Name = "Error",
+                Content = "ターゲットを選択してください",
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddButton({
+    Name = "☠️ Poison (毒)",
+    Callback = function()
+        if Config.TargetPlayer then
+            SnipePoison(Config.TargetPlayer)
+            OrionLib:MakeNotification({
+                Name = "Poison",
+                Content = Config.TargetPlayer.DisplayName .. " に毒を与えました",
+                Time = 2
+            })
+        else
+            OrionLib:MakeNotification({
+                Name = "Error",
+                Content = "ターゲットを選択してください",
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddButton({
+    Name = "🤕 Ragdoll (ラグドール)",
+    Callback = function()
+        if Config.TargetPlayer then
+            SnipeRagdoll(Config.TargetPlayer)
+            OrionLib:MakeNotification({
+                Name = "Ragdoll",
+                Content = Config.TargetPlayer.DisplayName .. " をラグドール化しました",
+                Time = 2
+            })
+        else
+            OrionLib:MakeNotification({
+                Name = "Error",
+                Content = "ターゲットを選択してください",
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddButton({
+    Name = "⚡ Death (即死)",
+    Callback = function()
+        if Config.TargetPlayer then
+            SnipeDeath(Config.TargetPlayer)
+            OrionLib:MakeNotification({
+                Name = "Death",
+                Content = Config.TargetPlayer.DisplayName .. " を即死させました",
+                Time = 2
+            })
+        else
+            OrionLib:MakeNotification({
+                Name = "Error",
+                Content = "ターゲットを選択してください",
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddButton({
+    Name = "🎯 Bring (連れてくる)",
+    Callback = function()
+        if Config.TargetPlayer then
+            SnipeBring(Config.TargetPlayer)
+            OrionLib:MakeNotification({
+                Name = "Bring",
+                Content = Config.TargetPlayer.DisplayName .. " を連れてきました",
+                Time = 2
+            })
+        else
+            OrionLib:MakeNotification({
+                Name = "Error",
+                Content = "ターゲットを選択してください",
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddButton({
+    Name = "🧲 Pull (引き寄せ)",
+    Callback = function()
+        if Config.TargetPlayer then
+            SnipePull(Config.TargetPlayer)
+            OrionLib:MakeNotification({
+                Name = "Pull",
+                Content = Config.TargetPlayer.DisplayName .. " を引き寄せ中...",
+                Time = 2
+            })
+        else
+            OrionLib:MakeNotification({
+                Name = "Error",
+                Content = "ターゲットを選択してください",
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddSection({ Name = "ループ攻撃" })
+
+Tab:AddToggle({
+    Name = "🔁 Loop Kill",
+    Default = false,
+    Callback = function(v)
+        Config.LoopKill = v
+        if v and Config.TargetPlayer then
+            OrionLib:MakeNotification({
+                Name = "Loop Kill",
+                Content = "Loop Kill開始: " .. Config.TargetPlayer.DisplayName,
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddToggle({
+    Name = "🔁 Loop Void",
+    Default = false,
+    Callback = function(v)
+        Config.LoopVoid = v
+        if v and Config.TargetPlayer then
+            OrionLib:MakeNotification({
+                Name = "Loop Void",
+                Content = "Loop Void開始: " .. Config.TargetPlayer.DisplayName,
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddToggle({
+    Name = "🔁 Loop Poison",
+    Default = false,
+    Callback = function(v)
+        Config.LoopPoison = v
+        if v and Config.TargetPlayer then
+            OrionLib:MakeNotification({
+                Name = "Loop Poison",
+                Content = "Loop Poison開始: " .. Config.TargetPlayer.DisplayName,
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddToggle({
+    Name = "🔁 Loop Ragdoll",
+    Default = false,
+    Callback = function(v)
+        Config.LoopRagdoll = v
+        if v and Config.TargetPlayer then
+            OrionLib:MakeNotification({
+                Name = "Loop Ragdoll",
+                Content = "Loop Ragdoll開始: " .. Config.TargetPlayer.DisplayName,
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddToggle({
+    Name = "🔁 Loop Death",
+    Default = false,
+    Callback = function(v)
+        Config.LoopDeath = v
+        if v and Config.TargetPlayer then
+            OrionLib:MakeNotification({
+                Name = "Loop Death",
+                Content = "Loop Death開始: " .. Config.TargetPlayer.DisplayName,
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddToggle({
+    Name = "🔁 Loop Bring",
+    Default = false,
+    Callback = function(v)
+        Config.LoopBring = v
+        if v and Config.TargetPlayer then
+            OrionLib:MakeNotification({
+                Name = "Loop Bring",
+                Content = "Loop Bring開始: " .. Config.TargetPlayer.DisplayName,
+                Time = 2
+            })
+        end
+    end
+})
+
+Tab:AddToggle({
+    Name = "🔁 Loop Pull (引き寄せ)",
+    Default = false,
+    Callback = function(v)
+        Config.LoopPull = v
+        if v and Config.TargetPlayer then
+            OrionLib:MakeNotification({
+                Name = "Loop Pull",
+                Content = "Loop Pull開始: " .. Config.TargetPlayer.DisplayName,
+                Time = 2
+            })
+        end
+    end
+})
+
+-- ★★★ ループ処理 (0.2秒間隔に変更) ★★★
+RunService.Heartbeat:Connect(function(dt)
+    LoopTimer = LoopTimer + dt
+    
+    -- 1.5秒から0.2秒に変更
+    if LoopTimer >= 0.2 then
+        if Config.TargetPlayer and Config.TargetPlayer.Character then
+            if Config.LoopKill then
+                task.spawn(SnipeKill, Config.TargetPlayer)
+            end
+            
+            if Config.LoopVoid then
+                task.spawn(SnipeVoid, Config.TargetPlayer)
+            end
+            
+            if Config.LoopPoison then
+                task.spawn(SnipePoison, Config.TargetPlayer)
+            end
+            
+            if Config.LoopRagdoll then
+                task.spawn(SnipeRagdoll, Config.TargetPlayer)
+            end
+            
+            if Config.LoopDeath then
+                task.spawn(SnipeDeath, Config.TargetPlayer)
+            end
+            
+            if Config.LoopBring then
+                task.spawn(SnipeBring, Config.TargetPlayer)
+            end
+            
+            if Config.LoopPull then
+                task.spawn(SnipePull, Config.TargetPlayer)
+            end
+        end
+        
+        LoopTimer = 0
+    end
+end)
+
+-- プレイヤーの参加/退出を監視
+Players.PlayerAdded:Connect(function()
+    task.wait(0.5)
+    PlayerDropdown:Refresh(updatePlayerList(), true)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    if Config.TargetPlayer == player then
+        Config.TargetPlayer = nil
+        OrionLib:MakeNotification({
+            Name = "Target Left",
+            Content = "ターゲットがサーバーを離れました",
+            Time = 3
+        })
+    end
+    task.wait(0.5)
+    PlayerDropdown:Refresh(updatePlayerList(), true)
+end)
+
+-- 初期化
+OrionLib:Init()
+
+OrionLib:MakeNotification({
+    Name = "Egghub",
+    Content = "Suisei Hub Snipe Method loaded! 🎯",
+    Time = 5
+})
